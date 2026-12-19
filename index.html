@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TuJu+ Malaysia — Teman Perjalanan Pintar Anda</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="vendor/leaflet.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Desktop Wrapper / Phone Frame Toggle -->
+  <div class="desktop-bg">
+    <div class="desktop-toolbar">
+      <div class="toolbar-brand">
+        <span class="toolbar-badge">SELURUH MALAYSIA</span>
+        <strong>TuJu+</strong> — Navigasi Lebuhraya &amp; Bandar Seluruh Malaysia
+      </div>
+      <div class="toolbar-actions">
+        <button id="toggleFrameBtn" class="toolbar-btn" title="Tukar mod paparan">
+          <span>📱 Mod Telefon</span>
+        </button>
+        <button id="setOriginBtn" class="toolbar-btn" title="Tukar lokasi mula di Malaysia">
+          <span>📍 Lokasi Mula</span>
+        </button>
+        <button id="simulateHazardBtn" class="toolbar-btn accent" title="Simulasi amaran banjir di laluan semasa">
+          <span>🌊 Simulasi Banjir</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- App Viewport -->
+    <div id="appShell" class="app-shell phone-frame">
+      <!-- Interactive Real Malaysia Dark Map (Leaflet) -->
+      <div id="tujuMap" class="map-canvas"></div>
+
+      <!-- Active Turn-by-Turn Navigation Top HUD (hidden when idle) -->
+      <div id="navHud" class="nav-hud hidden">
+        <div class="nav-hud-main">
+          <div class="nav-maneuver-icon" id="navManeuverIcon">↱</div>
+          <div class="nav-maneuver-text">
+            <div class="nav-distance" id="navStepDist">350 m</div>
+            <div class="nav-instruction" id="navStepText">Terus di lebuhraya</div>
+            <div class="nav-lanes" id="navLanes">
+              <span class="lane active">↑</span>
+              <span class="lane active">↱</span>
+              <span class="lane">↑</span>
+            </div>
+          </div>
+          <button id="voiceMuteHudBtn" class="hud-voice-btn" title="Suara Navigasi">🔊</button>
+        </div>
+        <div id="navSubBanner" class="nav-sub-banner hidden">
+          <span id="navSubIcon">📸</span>
+          <span id="navSubText">Kamera AWAS di hadapan</span>
+        </div>
+        <!-- Smart Reroute Prompt -->
+        <div id="smartRerouteCard" class="smart-reroute-card hidden">
+          <div class="reroute-info">
+            <div class="reroute-title">⚡ Laluan Alternatif Pintar Ditemui!</div>
+            <div class="reroute-desc" id="rerouteReason">Banjir kilat dikesan di hadapan. Tukar ke laluan selamat.</div>
+          </div>
+          <div class="reroute-actions">
+            <button id="acceptRerouteBtn" class="btn-reroute-accept">Tukar Laluan</button>
+            <button id="dismissRerouteBtn" class="btn-reroute-dismiss">Kekal</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Standard Top Header (matches TuJu screenshot) -->
+      <header id="topHeader" class="top-header">
+        <div class="top-pill-bar">
+          <button class="pill-item brand-btn" id="btnHomeLogo" title="TuJu Malaysia">
+            <svg class="tuju-logo-svg" viewBox="0 0 64 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 6H20V11H14.5V22H9.5V11H4V6Z" fill="white"/>
+              <path d="M22 10H27V17C27 18.2 27.8 19 29 19C30.2 19 31 18.2 31 17V10H36V22H31.5V20.5C30.5 21.7 29.1 22.3 27.3 22.3C24.2 22.3 22 20.3 22 17.2V10Z" fill="white"/>
+              <path d="M40 6H45V18.5C45 22.2 42.5 24 38.5 24H37.5V19.6H38.2C39.5 19.6 40 18.9 40 17.6V6Z" fill="white"/>
+              <path d="M48 10H53V17C53 18.2 53.8 19 55 19C56.2 19 57 18.2 57 17V10H62V22H57.5V20.5C56.5 21.7 55.1 22.3 53.3 22.3C50.2 22.3 48 20.3 48 17.2V10Z" fill="white"/>
+            </svg>
+          </button>
+          <button class="pill-item" id="btnRR">
+            <span class="pill-icon">⛽</span>
+            <span class="pill-label">R&amp;R</span>
+          </button>
+          <button class="pill-item" id="btnKamera">
+            <span class="pill-icon">📹</span>
+            <span class="pill-label">Kamera</span>
+          </button>
+          <button class="pill-item" id="btnInfoTrafik">
+            <span class="pill-icon">📰</span>
+            <span class="pill-label">Info Trafik</span>
+            <span id="trafficBadge" class="mini-badge">5</span>
+          </button>
+        </div>
+
+        <!-- Live Sharing Active Indicator -->
+        <div id="liveShareStatusPill" class="live-share-pill hidden">
+          <span class="pulse-dot green"></span>
+          <span id="liveShareStatusText">Kongsi Lokasi Aktif</span>
+          <button id="stopShareQuickBtn" class="pill-close-btn">Henti</button>
+        </div>
+
+        <!-- Search Tempat Bar (Seluruh Malaysia via Nominatim + POI Tempatan) -->
+        <div id="searchContainer" class="search-container">
+          <div class="search-input-box">
+            <span class="search-icon">🔍</span>
+            <input
+              id="placeSearchInput"
+              type="text"
+              class="search-input"
+              placeholder="Cari mana-mana tempat di Malaysia..."
+              autocomplete="off"
+            />
+            <button id="clearSearchBtn" class="search-clear-btn hidden" title="Padam carian">✕</button>
+            <button id="searchMicBtn" class="search-mic-btn" title="Carian suara">🎙️</button>
+          </div>
+          <div id="searchQuickChips" class="search-quick-chips hidden">
+            <button class="sq-chip active" data-qcat="all">Semua</button>
+            <button class="sq-chip" data-qcat="bandar">🏙️ Bandar/Negeri</button>
+            <button class="sq-chip" data-qcat="rr">⛽ R&amp;R</button>
+            <button class="sq-chip" data-qcat="tol">🛣️ Tol</button>
+            <button class="sq-chip" data-qcat="airport">✈️ Lapangan Terbang</button>
+            <button class="sq-chip" data-qcat="hospital">🏥 Hospital</button>
+          </div>
+          <div id="searchDropdown" class="search-dropdown hidden"></div>
+        </div>
+
+        <!-- Collapsible TuJu Hero Banner -->
+        <div id="heroBanner" class="hero-banner">
+          <div class="hero-bg-pattern"></div>
+          <div class="hero-content">
+            <div class="hero-left">NAK PERGI<br/>MANA?</div>
+            <div class="hero-center">
+              <div class="hero-logo-big">TuJu<span>+</span></div>
+              <div class="hero-tagline">"SELURUH MALAYSIA"</div>
+            </div>
+            <div class="hero-right">TUJU JE.</div>
+          </div>
+          <button id="collapseHeroBtn" class="hero-collapse-btn" title="Tutup/Buka Sepanduk">⌃</button>
+        </div>
+
+        <!-- Urgent Flood & Closure Ticker -->
+        <div id="alertTicker" class="alert-ticker">
+          <span class="ticker-tag">AMARAN BANJIR</span>
+          <span id="tickerText" class="ticker-text">Amaran banjir &amp; penutupan jalan di seluruh Malaysia</span>
+          <button id="tickerActionBtn" class="ticker-btn">Lihat</button>
+        </div>
+      </header>
+
+      <!-- Left Map Controls (Zoom +, -, Recenter + Speedometer) -->
+      <div class="left-controls">
+        <div id="speedWidget" class="speed-widget">
+          <div class="speed-current" id="currentSpeedVal">0</div>
+          <div class="speed-unit">km/j</div>
+          <div class="speed-limit-ring" id="speedLimitBadge">110</div>
+        </div>
+        <div class="zoom-stack">
+          <button id="btnZoomIn" class="map-circle-btn" title="Zum Masuk">+</button>
+          <button id="btnZoomOut" class="map-circle-btn" title="Zum Keluar">−</button>
+          <button id="btnRecenter" class="map-circle-btn" title="Pusatkan Lokasi Saya (GPS)">⌖</button>
+        </div>
+      </div>
+
+      <!-- Right Floating Action Buttons -->
+      <div class="right-controls">
+        <button id="btnReport" class="fab-circle fab-myjalan" title="Lapor Trafik Komuniti (MyJalan)">
+          <span class="fab-emoji">❤️‍🩹</span>
+          <span class="fab-mini-label">Lapor</span>
+        </button>
+        <button id="btnTujuPlus" class="fab-circle fab-tuju-plus" title="Menu TuJu+ & Tetapan">
+          <span class="fab-plus-text">TuJu+</span>
+        </button>
+        <button id="btnLiveShare" class="fab-circle fab-share" title="Kongsi Lokasi Langsung">
+          <span class="fab-emoji">📡</span>
+          <span class="fab-mini-label">Kongsi</span>
+        </button>
+        <button id="btnSOS" class="fab-circle fab-sos" title="Kecemasan SOS">
+          <span>SOS</span>
+        </button>
+      </div>
+
+      <!-- Map Layer Quick Chips -->
+      <div class="layer-chips-row">
+        <button class="layer-chip active" id="mapStyleCycleBtn">🏘️ Peta: Rumah (Gelap)</button>
+        <button class="layer-chip active" data-layer="cameras">📸 Kamera Had Laju</button>
+        <button class="layer-chip active" data-layer="hazards">🌊 Banjir &amp; Tutup Jalan</button>
+        <button class="layer-chip active" data-layer="community">👥 Laporan Komuniti</button>
+      </div>
+
+      <!-- Active Navigation Bottom Bar OR Default Navigasi Pill -->
+      <div id="bottomDock" class="bottom-dock">
+        <div id="defaultNavDock" class="default-nav-dock">
+          <button id="btnVoiceCmd" class="dock-side-btn" title="Arahan Suara Pintar">🎙️</button>
+          <button id="btnNavigasi" class="navigasi-pill-btn">
+            <span class="nav-arrow-icon">➤</span>
+            <span>Navigasi</span>
+          </button>
+          <button id="btnFeedbackQuick" class="dock-side-btn" title="Maklum Balas">⭐</button>
+        </div>
+
+        <div id="activeNavDock" class="active-nav-dock hidden">
+          <div class="active-nav-stats">
+            <div class="stat-eta" id="activeEta">24 min</div>
+            <div class="stat-meta" id="activeMeta">18.4 km • Tol Anggaran</div>
+          </div>
+          <div class="active-nav-controls">
+            <button id="simSpeedToggleBtn" class="nav-ctrl-btn" title="Laju Simulasi">1x</button>
+            <button id="btnEndNav" class="btn-end-nav">Tamat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Voice Subtitle Toast -->
+      <div id="voiceToast" class="voice-toast hidden">
+        <div class="voice-waves">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div id="voiceToastText" class="voice-toast-text"></div>
+      </div>
+
+      <!-- General Toast Notification -->
+      <div id="appToast" class="app-toast hidden"></div>
+
+      <!-- Slide-up Bottom Sheet Modal Container -->
+      <div id="sheetBackdrop" class="sheet-backdrop hidden"></div>
+      <section id="bottomSheet" class="bottom-sheet hidden" aria-modal="true" role="dialog">
+        <div class="sheet-handle-bar"><div class="sheet-handle"></div></div>
+        <div class="sheet-header">
+          <h2 id="sheetTitle">Menu</h2>
+          <button id="closeSheetBtn" class="sheet-close-btn">✕</button>
+        </div>
+        <div id="sheetBody" class="sheet-body"></div>
+      </section>
+
+      <!-- Map Attribution -->
+      <div class="map-attribution">TuJu+ Malaysia • OpenStreetMap &amp; OSRM</div>
+    </div>
+  </div>
+
+  <script src="vendor/leaflet.js"></script>
+  <script src="data.js"></script>
+  <script src="voice.js"></script>
+  <script src="map.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
