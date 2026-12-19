@@ -1,4 +1,4 @@
-# TuJu+ Malaysia — Smart Navigation Application
+# TuJu+ Malaysia — Smart Navigation Application (PROTOTYPE ASSIGMENT PROJECT)
 
 An interactive mobile web application built using HTML5, CSS3, JavaScript, and Leaflet, without requiring Node.js or a build step.
 
